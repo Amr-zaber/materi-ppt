@@ -72,7 +72,6 @@
         /* Gaya untuk tombol ringkasan */
         #summarize-button {
             background-image: linear-gradient(to right, #4A5568 0%, #2C3E50  51%, #4A5568  100%);
-            margin: 10px;
             padding: 12px 28px;
             text-align: center;
             text-transform: uppercase;
@@ -81,14 +80,49 @@
             color: white;
             box-shadow: 0 0 20px #eee;
             border-radius: 10px;
-            display: block; /* Mengatur tombol sebagai blok untuk spasi yang lebih baik */
-            width: fit-content; /* Menyesuaikan lebar tombol dengan konten */
+            display: inline-flex; /* Mengatur tombol sebagai inline-flex untuk sejajar dengan spinner */
+            align-items: center;
+            justify-content: center;
         }
 
         #summarize-button:hover {
             background-position: right center; /* Pergeseran latar belakang saat hover */
             color: #fff;
             text-decoration: none;
+        }
+
+        /* Gaya untuk tombol contoh kode */
+        #code-example-button {
+            background-image: linear-gradient(to right, #10B981 0%, #059669  51%, #10B981  100%);
+            padding: 12px 28px;
+            text-align: center;
+            text-transform: uppercase;
+            transition: 0.5s;
+            background-size: 200% auto;
+            color: white;
+            box-shadow: 0 0 20px #eee;
+            border-radius: 10px;
+            display: inline-flex; /* Mengatur tombol sebagai inline-flex untuk sejajar dengan spinner */
+            align-items: center;
+            justify-content: center;
+        }
+
+        #code-example-button:hover {
+            background-position: right center; /* Pergeseran latar belakang saat hover */
+            color: #fff;
+            text-decoration: none;
+        }
+
+        /* Gaya untuk blok kode */
+        pre {
+            background-color: #2D3748; /* Latar belakang gelap untuk kode */
+            color: #E2E8F0; /* Teks terang untuk kontras */
+            padding: 1rem;
+            border-radius: 8px;
+            overflow-x: auto; /* Memungkinkan scroll horizontal untuk kode panjang */
+            font-family: 'Fira Code', 'Cascadia Code', monospace; /* Font monospace untuk kode */
+            font-size: 0.9rem;
+            line-height: 1.5;
         }
     </style>
 </head>
@@ -352,7 +386,7 @@
             async function summarizeContent(text) {
                 const summaryContainer = document.getElementById('summary-container');
                 const summarizeButton = document.getElementById('summarize-button');
-                const loadingSpinner = document.getElementById('loading-spinner');
+                const loadingSpinner = document.getElementById('loading-spinner-summary');
 
                 summaryContainer.innerHTML = ''; // Hapus ringkasan sebelumnya
                 summarizeButton.disabled = true; // Nonaktifkan tombol saat memuat
@@ -411,6 +445,99 @@
             }
 
             /**
+             * Fungsi untuk memanggil Gemini API dan membuat contoh kode.
+             * Menggunakan exponential backoff untuk penanganan rate limit.
+             * @param {string} targetId - ID dari elemen yang dipilih.
+             * @param {string} title - Judul folder/file yang dipilih.
+             */
+            async function generateCodeExample(targetId, title) {
+                const codeExampleContainer = document.getElementById('code-example-container');
+                const codeExampleButton = document.getElementById('code-example-button');
+                const loadingSpinner = document.getElementById('loading-spinner-code');
+
+                codeExampleContainer.innerHTML = `<pre><code class="language-php text-gray-200">Membuat contoh kode...</code></pre>`; // Pesan loading
+                codeExampleButton.disabled = true; // Nonaktifkan tombol saat memuat
+                loadingSpinner.classList.remove('hidden'); // Tampilkan spinner
+
+                let promptText;
+                // Menyesuaikan prompt berdasarkan targetId untuk contoh kode yang lebih relevan
+                if (targetId === 'app-http-controllers') {
+                    promptText = `Berikan contoh kode PHP dasar untuk kelas Controller Laravel sederhana dengan satu metode 'index' yang mengembalikan view. Sertakan komentar singkat dalam kode.`;
+                } else if (targetId === 'app-models') {
+                    promptText = `Berikan contoh kode PHP dasar untuk kelas Model Eloquent Laravel sederhana bernama 'Post' yang merepresentasikan tabel 'posts'. Sertakan komentar singkat dalam kode.`;
+                } else if (targetId === 'routes-web') {
+                    promptText = `Berikan contoh kode PHP dasar untuk file 'web.php' di Laravel dengan dua rute: satu untuk halaman utama dan satu rute dengan parameter. Sertakan komentar singkat dalam kode.`;
+                } else if (targetId === 'routes-api') {
+                    promptText = `Berikan contoh kode PHP dasar untuk file 'api.php' di Laravel dengan satu rute API sederhana yang mengembalikan JSON. Sertakan komentar singkat dalam kode.`;
+                } else if (targetId === 'app-console') {
+                    promptText = `Berikan contoh kode PHP dasar untuk perintah Artisan kustom di Laravel. Sertakan komentar singkat dalam kode.`;
+                } else if (targetId === 'app-exceptions') {
+                    promptText = `Berikan contoh kode PHP dasar untuk kelas penanganan pengecualian kustom di Laravel. Sertakan komentar singkat dalam kode.`;
+                } else if (targetId === 'app-providers') {
+                    promptText = `Berikan contoh kode PHP dasar untuk Service Provider kustom di Laravel. Sertakan komentar singkat dalam kode.`;
+                } else if (targetId === 'database-migrations') {
+                    promptText = `Berikan contoh kode PHP dasar untuk migrasi database Laravel yang membuat tabel 'products' dengan kolom 'name', 'description', dan 'price'. Sertakan komentar singkat dalam kode.`;
+                } else if (targetId === 'database-seeders') {
+                    promptText = `Berikan contoh kode PHP dasar untuk seeder database Laravel yang mengisi tabel 'users' dengan data dummy. Sertakan komentar singkat dalam kode.`;
+                } else if (targetId === 'database-factories') {
+                    promptText = `Berikan contoh kode PHP dasar untuk factory model Laravel untuk model 'User'. Sertakan komentar singkat dalam kode.`;
+                } else {
+                    codeExampleContainer.innerHTML = `<p class="text-gray-400">Contoh kode tidak relevan untuk folder ini.</p>`;
+                    codeExampleButton.disabled = false;
+                    loadingSpinner.classList.add('hidden');
+                    return;
+                }
+
+                let chatHistory = [];
+                chatHistory.push({ role: "user", parts: [{ text: promptText }] });
+                const payload = { contents: chatHistory };
+                const apiKey = ""; 
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                let retries = 0;
+                const maxRetries = 5;
+                const baseDelay = 1000; // 1 second
+
+                while (retries < maxRetries) {
+                    try {
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.status === 429) { // Too Many Requests
+                            const delay = baseDelay * Math.pow(2, retries);
+                            retries++;
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            continue; // Retry the request
+                        }
+
+                        const result = await response.json();
+                        if (result.candidates && result.candidates.length > 0 &&
+                            result.candidates[0].content && result.candidates[0].content.parts &&
+                            result.candidates[0].content.parts.length > 0) {
+                            const code = result.candidates[0].content.parts[0].text;
+                            codeExampleContainer.innerHTML = `
+                                <h4 class="text-xl font-semibold text-gray-200 mb-2">Contoh Kode ✨</h4>
+                                <pre><code class="language-php text-gray-200">${code}</code></pre>
+                            `;
+                        } else {
+                            codeExampleContainer.innerHTML = `<p class="text-red-500">Gagal menghasilkan contoh kode. Coba lagi.</p>`;
+                        }
+                        break; // Exit loop on success
+                    } catch (error) {
+                        console.error("Error calling Gemini API for code example:", error);
+                        codeExampleContainer.innerHTML = `<p class="text-red-500">Terjadi kesalahan saat menghubungi API untuk contoh kode. Coba lagi.</p>`;
+                        break; // Exit loop on critical error
+                    } finally {
+                        codeExampleButton.disabled = false; // Enable button
+                        loadingSpinner.classList.add('hidden'); // Hide spinner
+                    }
+                }
+            }
+
+            /**
              * Memperbarui panel konten utama berdasarkan ID target.
              * Menerapkan efek fade-out/fade-in untuk transisi yang lebih halus.
              * @param {string} targetId - ID dari konten yang akan ditampilkan (misalnya, 'app', 'routes-web').
@@ -425,17 +552,35 @@
 
                 // Tunggu sebentar sebelum memperbarui konten dan fade-in
                 setTimeout(() => {
+                    // Daftar targetId yang relevan untuk pembuatan contoh kode
+                    const codeRelevantTargets = [
+                        'app-http-controllers', 'app-models', 'routes-web', 'routes-api',
+                        'app-console', 'app-exceptions', 'app-providers',
+                        'database-migrations', 'database-seeders', 'database-factories'
+                    ];
+
                     contentDisplay.innerHTML = `
                         <h3 class="text-3xl font-bold text-gray-800 mb-5">${data.title}</h3>
                         <div class="prose max-w-none text-gray-700 leading-relaxed">${data.content}</div>
                         ${targetId !== 'welcome' ? `
-                            <div class="mt-8 pt-6 border-t border-gray-200">
+                            <div class="mt-8 pt-6 border-t border-gray-200 flex flex-wrap gap-4">
                                 <button id="summarize-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-300 ease-in-out">
                                     Ringkas Penjelasan ✨
-                                    <span id="loading-spinner" class="loading-spinner hidden"></span>
+                                    <span id="loading-spinner-summary" class="loading-spinner hidden"></span>
                                 </button>
-                                <div id="summary-container" class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200 text-gray-700"></div>
+                                ${codeRelevantTargets.includes(targetId) ? `
+                                    <button id="code-example-button" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-300 ease-in-out">
+                                        Buat Contoh Kode ✨
+                                        <span id="loading-spinner-code" class="loading-spinner hidden"></span>
+                                    </button>
+                                ` : ''}
                             </div>
+                            <div id="summary-container" class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200 text-gray-700"></div>
+                            ${codeRelevantTargets.includes(targetId) ? `
+                                <div id="code-example-container" class="mt-4 p-4 bg-gray-800 rounded-lg border border-gray-700 overflow-auto max-h-96">
+                                    <pre><code class="language-php text-gray-200">Pilih folder/file yang relevan untuk melihat contoh kode.</code></pre>
+                                </div>
+                            ` : ''}
                         ` : ''}
                     `;
                     // Mulai efek fade-in
@@ -444,6 +589,11 @@
                     // Tambahkan event listener untuk tombol ringkasan jika bukan halaman selamat datang
                     if (targetId !== 'welcome') {
                         document.getElementById('summarize-button').addEventListener('click', () => summarizeContent(currentContentText));
+
+                        const codeExampleButton = document.getElementById('code-example-button');
+                        if (codeExampleButton) { // Pastikan tombol ada sebelum menambahkan event listener
+                            codeExampleButton.addEventListener('click', () => generateCodeExample(targetId, data.title));
+                        }
                     }
                 }, 150); // Durasi transisi fade-out
             }
