@@ -8,40 +8,51 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- Chosen Palette: Warm Neutrals -->
-    <!-- Application Structure Plan: Aplikasi ini menggunakan struktur dua kolom yang responsif. Kolom kiri berfungsi sebagai navigasi utama berupa pohon direktori interaktif yang merepresentasikan struktur folder Laravel. Kolom kanan adalah panel konten dinamis yang menampilkan penjelasan mendetail untuk item yang dipilih di pohon direktori. Struktur ini dipilih karena sangat intuitif bagi audiens target (developer) yang terbiasa dengan antarmuka file explorer/IDE. Ini mengubah data hierarkis yang statis menjadi pengalaman belajar yang menarik dan mudah dinavigasi, memungkinkan pengguna untuk fokus pada satu konsep pada satu waktu tanpa harus menggulir dokumen yang panjang. -->
-    <!-- Visualization & Content Choices: Report Info: Nama folder dan deskripsinya. -> Goal: Menginformasikan dan Mengorganisir. -> Viz/Presentation Method: Pohon direktori dibuat menggunakan daftar HTML terstruktur (`ul`/`li`) yang diberi gaya dengan Tailwind CSS dan ikon Unicode (📁, 📄) untuk meniru file explorer. Panel konten menggunakan elemen teks HTML standar (`h3`, `p`, `ul`). Interaction: Mengklik item di pohon direktori akan memicu event listener JavaScript untuk secara dinamis memperbarui konten di panel kanan. Penambahan tombol "Ringkas Penjelasan" untuk memanggil Gemini API dan menampilkan ringkasan teks. -> Justification: Pendekatan master-detail ini adalah cara yang sangat efektif dan umum untuk menyajikan data hierarkis. Ini bersih, cepat, dan tidak memerlukan visualisasi data yang kompleks seperti grafik, yang tidak relevan untuk konten deskriptif ini. Fitur ringkasan LLM menambah nilai edukasi dengan menyediakan poin-poin penting. -> Library/Method: Vanilla JavaScript untuk interaktivitas, Tailwind CSS untuk styling, dan Gemini API untuk ringkasan teks. -->
-    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
     <style>
+        /* Mengatur font global, warna latar belakang, dan warna teks */
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #FDFBF7;
-            color: #4A4A4A;
+            background-color: #FDFBF7; /* Latar belakang netral hangat */
+            color: #333333; /* Teks gelap untuk kontras yang baik */
         }
+        /* Gaya untuk item pohon direktori (folder dan file) */
         .directory-tree .folder, .directory-tree .file {
-            cursor: pointer;
-            padding: 6px 8px;
-            border-radius: 6px;
-            transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out;
+            cursor: pointer; /* Menunjukkan bahwa elemen dapat diklik */
+            padding: 8px 12px; /* Padding yang lebih besar untuk area klik yang lebih mudah */
+            border-radius: 8px; /* Sudut membulat untuk tampilan modern */
+            transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out; /* Transisi halus saat hover/aktif */
+            display: block; /* Memastikan area klik mencakup seluruh lebar */
+            margin-bottom: 2px; /* Sedikit spasi antar item */
         }
+        /* Gaya hover untuk item pohon direktori */
         .directory-tree .folder:hover, .directory-tree .file:hover {
-            background-color: #EFEAE3;
+            background-color: #ECEFF1; /* Latar belakang abu-abu terang saat di-hover */
+            color: #2C3E50; /* Teks sedikit lebih gelap saat di-hover */
         }
+        /* Gaya untuk item yang sedang aktif/dipilih */
         .directory-tree .active {
-            background-color: #4A5568;
-            color: #FFFFFF;
+            background-color: #4A5568; /* Latar belakang biru-abu gelap */
+            color: #FFFFFF; /* Teks putih */
+            font-weight: 600; /* Tebal untuk menonjolkan */
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1); /* Sedikit bayangan untuk kedalaman */
         }
+        /* Gaya untuk daftar bersarang dalam pohon direktori */
         .directory-tree ul {
-            padding-left: 1.5rem;
-            border-left: 1px solid #D1D5DB;
+            padding-left: 1.75rem; /* Indentasi untuk sub-folder */
+            border-left: 1px solid #D1D5DB; /* Garis vertikal untuk hierarki */
+            margin-top: 2px; /* Sedikit spasi di atas ul */
+            margin-bottom: 2px; /* Sedikit spasi di bawah ul */
         }
+        /* Menghilangkan padding dan border untuk daftar tingkat atas */
         .directory-tree > ul {
             padding-left: 0;
             border-left: none;
         }
+        /* Transisi untuk panel konten */
         .content-card {
             transition: opacity 0.3s ease-in-out;
         }
+        /* Gaya spinner loading */
         .loading-spinner {
             border: 4px solid #f3f3f3;
             border-top: 4px solid #3498db;
@@ -53,9 +64,31 @@
             vertical-align: middle;
             margin-left: 8px;
         }
+        /* Animasi putar untuk spinner */
         @keyframes spin {
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
+        }
+        /* Gaya untuk tombol ringkasan */
+        #summarize-button {
+            background-image: linear-gradient(to right, #4A5568 0%, #2C3E50  51%, #4A5568  100%);
+            margin: 10px;
+            padding: 12px 28px;
+            text-align: center;
+            text-transform: uppercase;
+            transition: 0.5s;
+            background-size: 200% auto;
+            color: white;
+            box-shadow: 0 0 20px #eee;
+            border-radius: 10px;
+            display: block; /* Mengatur tombol sebagai blok untuk spasi yang lebih baik */
+            width: fit-content; /* Menyesuaikan lebar tombol dengan konten */
+        }
+
+        #summarize-button:hover {
+            background-position: right center; /* Pergeseran latar belakang saat hover */
+            color: #fff;
+            text-decoration: none;
         }
     </style>
 </head>
@@ -63,14 +96,15 @@
 
     <div class="container mx-auto px-4 py-8 md:py-12">
         <header class="text-center mb-10">
-            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Struktur Folder Laravel</h1>
-            <p class="mt-2 text-lg text-gray-600">Sebuah panduan interaktif untuk memahami arsitektur Laravel.</p>
+            <h1 class="text-4xl md:text-5xl font-extrabold text-gray-800 leading-tight">Struktur Folder Laravel</h1>
+            <p class="mt-3 text-xl text-gray-600">Sebuah panduan interaktif untuk memahami arsitektur Laravel.</p>
         </header>
 
         <main class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-8">
             
-            <aside class="md:col-span-1 lg:col-span-1 bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-fit">
-                <h2 class="text-xl font-bold mb-4 text-gray-700">Pohon Direktori</h2>
+            <!-- Panel Navigasi Pohon Direktori -->
+            <aside class="md:col-span-1 lg:col-span-1 bg-white p-6 rounded-xl shadow-lg border border-gray-200 h-fit">
+                <h2 class="text-2xl font-bold mb-5 text-gray-700">Pohon Direktori</h2>
                 <nav id="directory-tree" class="directory-tree text-gray-700">
                     <ul>
                         <li>
@@ -143,21 +177,29 @@
                 </nav>
             </aside>
 
-            <section id="content-display" class="md:col-span-2 lg:col-span-3 bg-white p-8 rounded-xl shadow-sm border border-gray-200 content-card">
+            <!-- Panel Konten Dinamis -->
+            <section id="content-display" class="md:col-span-2 lg:col-span-3 bg-white p-8 rounded-xl shadow-lg border border-gray-200 content-card">
+                <!-- Konten akan dimuat di sini oleh JavaScript -->
             </section>
         </main>
     </div>
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            // Objek yang menyimpan semua data konten untuk setiap folder/file
             const contentData = {
                 'welcome': {
                     title: 'Selamat Datang!',
-                    content: `<p class="text-lg">Selamat datang di panduan interaktif struktur folder Laravel. Aplikasi ini dirancang untuk membantu Anda memahami peran setiap direktori dalam proyek Laravel.</p>
-                             <p class="mt-4">Silakan klik nama folder atau file di panel navigasi sebelah kiri untuk melihat penjelasannya di sini.</p>
-                             <div class="mt-6 p-4 bg-blue-50 border-l-4 border-blue-400 text-blue-700 rounded-r-lg">
-                                <p><strong class="font-semibold">Tips:</strong> Jelajahi folder <strong>app</strong>, <strong>routes</strong>, dan <strong>resources</strong> terlebih dahulu, karena di sanalah sebagian besar pekerjaan pengembangan Anda akan dilakukan.</p>
-                             </div>`
+                    content: `<p class="text-lg text-gray-700">Selamat datang di panduan interaktif struktur folder Laravel. Aplikasi ini dirancang untuk membantu Anda memahami peran setiap direktori dalam proyek Laravel.</p>
+                                 <p class="mt-4 text-gray-700">Silakan klik nama folder atau file di panel navigasi sebelah kiri untuk melihat penjelasannya di sini.</p>
+                                 <div class="mt-6 p-4 bg-blue-50 border-l-4 border-blue-400 text-blue-700 rounded-r-lg shadow-sm">
+                                     <p><strong class="font-semibold">Tips:</strong> Jelajahi folder <strong>app</strong>, <strong>routes</strong>, dan <strong>resources</strong> terlebih dahulu, karena di sanalah sebagian besar pekerjaan pengembangan Anda akan dilakukan.</p>
+                                 </div>
+                                 <div class="mt-8 text-center">
+                                     <h4 class="text-xl font-semibold text-gray-700 mb-4">Gambaran Umum Struktur Folder Laravel:</h4>
+                                     <img src="https://placehold.co/600x400/EFEAE3/4A4A4A?text=Struktur+Folder+Laravel" alt="Gambaran Umum Struktur Folder Laravel" class="mx-auto rounded-lg shadow-md max-w-full h-auto">
+                                     <p class="mt-2 text-sm text-gray-500">Gambar ini memberikan visualisasi dasar struktur folder Laravel.</p>
+                                 </div>`
                 },
                 'app': {
                     title: '📁 app',
@@ -300,27 +342,33 @@
             const contentDisplay = document.getElementById('content-display');
             const directoryTree = document.getElementById('directory-tree');
             let currentActiveElement = null;
-            let currentContentText = ''; // To store the text for summarization
+            let currentContentText = ''; // Untuk menyimpan teks mentah untuk diringkas
 
+            /**
+             * Fungsi untuk memanggil Gemini API dan meringkas konten.
+             * Menggunakan exponential backoff untuk penanganan rate limit.
+             * @param {string} text - Teks yang akan diringkas.
+             */
             async function summarizeContent(text) {
                 const summaryContainer = document.getElementById('summary-container');
                 const summarizeButton = document.getElementById('summarize-button');
                 const loadingSpinner = document.getElementById('loading-spinner');
 
-                summaryContainer.innerHTML = ''; // Clear previous summary
-                summarizeButton.disabled = true;
-                loadingSpinner.classList.remove('hidden');
+                summaryContainer.innerHTML = ''; // Hapus ringkasan sebelumnya
+                summarizeButton.disabled = true; // Nonaktifkan tombol saat memuat
+                loadingSpinner.classList.remove('hidden'); // Tampilkan spinner
 
                 const prompt = `Ringkas teks berikut ini menjadi 2-3 kalimat poin-poin penting dalam bahasa Indonesia: ${text}`;
                 let chatHistory = [];
                 chatHistory.push({ role: "user", parts: [{ text: prompt }] });
                 const payload = { contents: chatHistory };
-                const apiKey = ""; // If you want to use models other than gemini-2.5-flash-preview-05-20 or imagen-3.0-generate-002, provide an API key here. Otherwise, leave this as-is.
+                // Kunci API akan disediakan oleh lingkungan Canvas secara otomatis jika string kosong
+                const apiKey = ""; 
                 const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
 
                 let retries = 0;
                 const maxRetries = 5;
-                const baseDelay = 1000; // 1 second
+                const baseDelay = 1000; // 1 detik
 
                 while (retries < maxRetries) {
                     try {
@@ -330,11 +378,12 @@
                             body: JSON.stringify(payload)
                         });
 
-                        if (response.status === 429) { // Too Many Requests
+                        if (response.status === 429) { // Terlalu Banyak Permintaan (Too Many Requests)
                             const delay = baseDelay * Math.pow(2, retries);
                             retries++;
+                            // console.log(`Rate limit hit. Retrying in ${delay / 1000} seconds...`); // Untuk debugging
                             await new Promise(resolve => setTimeout(resolve, delay));
-                            continue; // Retry the request
+                            continue; // Coba lagi permintaan
                         }
 
                         const result = await response.json();
@@ -349,62 +398,78 @@
                         } else {
                             summaryContainer.innerHTML = `<p class="text-red-500">Gagal menghasilkan ringkasan. Coba lagi.</p>`;
                         }
-                        break; // Exit loop on success
+                        break; // Keluar dari loop jika berhasil
                     } catch (error) {
                         console.error("Error calling Gemini API:", error);
                         summaryContainer.innerHTML = `<p class="text-red-500">Terjadi kesalahan saat menghubungi API. Coba lagi.</p>`;
-                        break; // Exit loop on critical error
+                        break; // Keluar dari loop pada kesalahan kritis
                     } finally {
-                        summarizeButton.disabled = false;
-                        loadingSpinner.classList.add('hidden');
+                        summarizeButton.disabled = false; // Aktifkan kembali tombol
+                        loadingSpinner.classList.add('hidden'); // Sembunyikan spinner
                     }
                 }
             }
 
+            /**
+             * Memperbarui panel konten utama berdasarkan ID target.
+             * Menerapkan efek fade-out/fade-in untuk transisi yang lebih halus.
+             * @param {string} targetId - ID dari konten yang akan ditampilkan (misalnya, 'app', 'routes-web').
+             */
             function updateContent(targetId) {
                 const data = contentData[targetId] || contentData['welcome'];
-                currentContentText = data.content.replace(/<[^>]*>?/gm, ''); // Remove HTML tags for summarization
+                // Menghapus tag HTML dari konten untuk mendapatkan teks mentah untuk ringkasan
+                currentContentText = data.content.replace(/<[^>]*>?/gm, ''); 
 
+                // Mulai efek fade-out
                 contentDisplay.style.opacity = 0;
 
+                // Tunggu sebentar sebelum memperbarui konten dan fade-in
                 setTimeout(() => {
                     contentDisplay.innerHTML = `
-                        <h3 class="text-2xl font-bold text-gray-800 mb-4">${data.title}</h3>
-                        <div class="prose max-w-none text-gray-600">${data.content}</div>
+                        <h3 class="text-3xl font-bold text-gray-800 mb-5">${data.title}</h3>
+                        <div class="prose max-w-none text-gray-700 leading-relaxed">${data.content}</div>
                         ${targetId !== 'welcome' ? `
-                            <div class="mt-6 pt-4 border-t border-gray-200">
+                            <div class="mt-8 pt-6 border-t border-gray-200">
                                 <button id="summarize-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-300 ease-in-out">
                                     Ringkas Penjelasan ✨
                                     <span id="loading-spinner" class="loading-spinner hidden"></span>
                                 </button>
-                                <div id="summary-container" class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200"></div>
+                                <div id="summary-container" class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200 text-gray-700"></div>
                             </div>
                         ` : ''}
                     `;
+                    // Mulai efek fade-in
                     contentDisplay.style.opacity = 1;
 
+                    // Tambahkan event listener untuk tombol ringkasan jika bukan halaman selamat datang
                     if (targetId !== 'welcome') {
                         document.getElementById('summarize-button').addEventListener('click', () => summarizeContent(currentContentText));
                     }
-                }, 150);
+                }, 150); // Durasi transisi fade-out
             }
 
+            // Menambahkan event listener ke pohon direktori untuk menangani klik
             directoryTree.addEventListener('click', function(e) {
+                // Mencari elemen terdekat yang memiliki atribut 'data-target'
                 const target = e.target.closest('[data-target]');
                 if (target) {
                     const targetId = target.dataset.target;
                     
+                    // Menghapus kelas 'active' dari elemen yang sebelumnya aktif
                     if (currentActiveElement) {
                         currentActiveElement.classList.remove('active');
                     }
                     
+                    // Menambahkan kelas 'active' ke elemen yang baru diklik
                     target.classList.add('active');
                     currentActiveElement = target;
 
+                    // Memperbarui konten di panel kanan
                     updateContent(targetId);
                 }
             });
 
+            // Memuat konten selamat datang saat aplikasi pertama kali dimuat
             updateContent('welcome');
         });
     </script>
