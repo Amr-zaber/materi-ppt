@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualisasi Interaktif Struktur Folder Laravel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: Aplikasi ini menggunakan struktur dua kolom yang responsif. Kolom kiri berfungsi sebagai navigasi utama berupa pohon direktori interaktif yang merepresentasikan struktur folder Laravel. Kolom kanan adalah panel konten dinamis yang menampilkan penjelasan mendetail untuk item yang dipilih di pohon direktori. Struktur ini dipilih karena sangat intuitif bagi audiens target (developer) yang terbiasa dengan antarmuka file explorer/IDE. Ini mengubah data hierarkis yang statis menjadi pengalaman belajar yang menarik dan mudah dinavigasi, memungkinkan pengguna untuk fokus pada satu konsep pada satu waktu tanpa harus menggulir dokumen yang panjang. -->
+    <!-- Visualization & Content Choices: Report Info: Nama folder dan deskripsinya. -> Goal: Menginformasikan dan Mengorganisir. -> Viz/Presentation Method: Pohon direktori dibuat menggunakan daftar HTML terstruktur (`ul`/`li`) yang diberi gaya dengan Tailwind CSS dan ikon Unicode (📁, 📄) untuk meniru file explorer. Panel konten menggunakan elemen teks HTML standar (`h3`, `p`, `ul`). Interaction: Mengklik item di pohon direktori akan memicu event listener JavaScript untuk secara dinamis memperbarui konten di panel kanan. Penambahan tombol "Ringkas Penjelasan" untuk memanggil Gemini API dan menampilkan ringkasan teks. -> Justification: Pendekatan master-detail ini adalah cara yang sangat efektif dan umum untuk menyajikan data hierarkis. Ini bersih, cepat, dan tidak memerlukan visualisasi data yang kompleks seperti grafik, yang tidak relevan untuk konten deskriptif ini. Fitur ringkasan LLM menambah nilai edukasi dengan menyediakan poin-poin penting. -> Library/Method: Vanilla JavaScript untuk interaktivitas, Tailwind CSS untuk styling, dan Gemini API untuk ringkasan teks. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF7;
+            color: #4A4A4A;
+        }
+        .directory-tree .folder, .directory-tree .file {
+            cursor: pointer;
+            padding: 6px 8px;
+            border-radius: 6px;
+            transition: background-color 0.2s ease-in-out, color 0.2s ease-in-out;
+        }
+        .directory-tree .folder:hover, .directory-tree .file:hover {
+            background-color: #EFEAE3;
+        }
+        .directory-tree .active {
+            background-color: #4A5568;
+            color: #FFFFFF;
+        }
+        .directory-tree ul {
+            padding-left: 1.5rem;
+            border-left: 1px solid #D1D5DB;
+        }
+        .directory-tree > ul {
+            padding-left: 0;
+            border-left: none;
+        }
+        .content-card {
+            transition: opacity 0.3s ease-in-out;
+        }
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-left: 8px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="container mx-auto px-4 py-8 md:py-12">
+        <header class="text-center mb-10">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Struktur Folder Laravel</h1>
+            <p class="mt-2 text-lg text-gray-600">Sebuah panduan interaktif untuk memahami arsitektur Laravel.</p>
+        </header>
+
+        <main class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-8">
+            
+            <aside class="md:col-span-1 lg:col-span-1 bg-white p-6 rounded-xl shadow-sm border border-gray-200 h-fit">
+                <h2 class="text-xl font-bold mb-4 text-gray-700">Pohon Direktori</h2>
+                <nav id="directory-tree" class="directory-tree text-gray-700">
+                    <ul>
+                        <li>
+                            <span class="folder font-semibold" data-target="app">📁 app</span>
+                            <ul>
+                                <li><span class="folder" data-target="app-console">📁 Console</span></li>
+                                <li><span class="folder" data-target="app-exceptions">📁 Exceptions</span></li>
+                                <li>
+                                    <span class="folder" data-target="app-http">📁 Http</span>
+                                    <ul>
+                                        <li><span class="folder" data-target="app-http-controllers">📁 Controllers</span></li>
+                                        <li><span class="folder" data-target="app-http-middleware">📁 Middleware</span></li>
+                                        <li><span class="folder" data-target="app-http-requests">📁 Requests</span></li>
+                                    </ul>
+                                </li>
+                                <li><span class="folder" data-target="app-models">📁 Models</span></li>
+                                <li><span class="folder" data-target="app-providers">📁 Providers</span></li>
+                            </ul>
+                        </li>
+                        <li>
+                            <span class="folder font-semibold" data-target="bootstrap">📁 bootstrap</span>
+                             <ul>
+                                <li><span class="file" data-target="bootstrap-app">📄 app.php</span></li>
+                                <li><span class="folder" data-target="bootstrap-cache">📁 cache</span></li>
+                            </ul>
+                        </li>
+                        <li><span class="folder font-semibold" data-target="config">📁 config</span></li>
+                        <li>
+                            <span class="folder font-semibold" data-target="database">📁 database</span>
+                            <ul>
+                                <li><span class="folder" data-target="database-factories">📁 factories</span></li>
+                                <li><span class="folder" data-target="database-migrations">📁 migrations</span></li>
+                                <li><span class="folder" data-target="database-seeders">📁 seeders</span></li>
+                            </ul>
+                        </li>
+                        <li>
+                            <span class="folder font-semibold" data-target="public">📁 public</span>
+                             <ul>
+                                <li><span class="file" data-target="public-index">📄 index.php</span></li>
+                            </ul>
+                        </li>
+                        <li>
+                            <span class="folder font-semibold" data-target="resources">📁 resources</span>
+                             <ul>
+                                <li><span class="folder" data-target="resources-css">📁 css</span></li>
+                                <li><span class="folder" data-target="resources-js">📁 js</span></li>
+                                <li><span class="folder" data-target="resources-views">📁 views</span></li>
+                            </ul>
+                        </li>
+                        <li>
+                            <span class="folder font-semibold" data-target="routes">📁 routes</span>
+                            <ul>
+                                <li><span class="file" data-target="routes-web">📄 web.php</span></li>
+                                <li><span class="file" data-target="routes-api">📄 api.php</span></li>
+                                <li><span class="file" data-target="routes-console">📄 console.php</span></li>
+                                <li><span class="file" data-target="routes-channels">📄 channels.php</span></li>
+                            </ul>
+                        </li>
+                        <li>
+                            <span class="folder font-semibold" data-target="storage">📁 storage</span>
+                             <ul>
+                                <li><span class="folder" data-target="storage-app">📁 app</span></li>
+                                <li><span class="folder" data-target="storage-framework">📁 framework</span></li>
+                                <li><span class="folder" data-target="storage-logs">📁 logs</span></li>
+                            </ul>
+                        </li>
+                        <li><span class="folder font-semibold" data-target="tests">📁 tests</span></li>
+                        <li><span class="folder font-semibold" data-target="vendor">📁 vendor</span></li>
+                    </ul>
+                </nav>
+            </aside>
+
+            <section id="content-display" class="md:col-span-2 lg:col-span-3 bg-white p-8 rounded-xl shadow-sm border border-gray-200 content-card">
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const contentData = {
+                'welcome': {
+                    title: 'Selamat Datang!',
+                    content: `<p class="text-lg">Selamat datang di panduan interaktif struktur folder Laravel. Aplikasi ini dirancang untuk membantu Anda memahami peran setiap direktori dalam proyek Laravel.</p>
+                             <p class="mt-4">Silakan klik nama folder atau file di panel navigasi sebelah kiri untuk melihat penjelasannya di sini.</p>
+                             <div class="mt-6 p-4 bg-blue-50 border-l-4 border-blue-400 text-blue-700 rounded-r-lg">
+                                <p><strong class="font-semibold">Tips:</strong> Jelajahi folder <strong>app</strong>, <strong>routes</strong>, dan <strong>resources</strong> terlebih dahulu, karena di sanalah sebagian besar pekerjaan pengembangan Anda akan dilakukan.</p>
+                             </div>`
+                },
+                'app': {
+                    title: '📁 app',
+                    content: `<p>Folder ini adalah <strong>jantung aplikasi</strong> Anda. Sebagian besar logika bisnis aplikasi Anda akan berada di sini. Folder <code>app</code> berisi sub-folder yang mengorganisir berbagai komponen aplikasi Anda.</p>`
+                },
+                'app-console': {
+                    title: '📁 app/Console',
+                    content: `<p>Berisi perintah (commands) Artisan kustom Anda. Ini adalah skrip yang dapat Anda jalankan dari terminal untuk tugas-tugas seperti membersihkan cache atau menjalankan proses batch.</p>`
+                },
+                'app-exceptions': {
+                    title: '📁 app/Exceptions',
+                    content: `<p>Berisi penanganan pengecualian (exception handling) global aplikasi Anda. Di sini Anda bisa menyesuaikan bagaimana aplikasi merespons kesalahan.</p>`
+                },
+                'app-http': {
+                    title: '📁 app/Http',
+                    content: `<p>Ini adalah bagian paling sering digunakan. Folder ini menangani semua hal yang berkaitan dengan permintaan HTTP yang masuk ke aplikasi Anda.</p>`
+                },
+                'app-http-controllers': {
+                    title: '📁 app/Http/Controllers',
+                    content: `<p>Berisi semua <strong>controller</strong> aplikasi Anda. Controller bertanggung jawab untuk menerima permintaan (request) HTTP yang masuk, memprosesnya (seringkali dengan bantuan Model), dan mengembalikan respons (response), biasanya dalam bentuk View.</p>`
+                },
+                'app-http-middleware': {
+                    title: '📁 app/Http/Middleware',
+                    content: `<p>Berisi <strong>middleware</strong> aplikasi Anda. Middleware adalah lapisan filter yang dijalankan sebelum atau sesudah permintaan mencapai controller. Contohnya adalah otentikasi pengguna (memastikan pengguna sudah login) atau validasi CSRF.</p>`
+                },
+                'app-http-requests': {
+                    title: '📁 app/Http/Requests',
+                    content: `<p>Berisi kelas-kelas permintaan kustom untuk validasi form yang lebih kompleks. Ini membantu menjaga controller Anda tetap bersih dari logika validasi yang rumit.</p>`
+                },
+                'app-models': {
+                    title: '📁 app/Models',
+                    content: `<p>Berisi semua <strong>model Eloquent</strong> aplikasi Anda. Setiap model merepresentasikan sebuah tabel dalam database Anda dan menyediakan antarmuka yang kuat dan ekspresif untuk berinteraksi dengan data di tabel tersebut.</p>`
+                },
+                'app-providers': {
+                    title: '📁 app/Providers',
+                    content: `<p>Berisi <strong>service provider</strong> aplikasi Anda. Service provider adalah tempat utama untuk mendaftarkan service binding, event listener, middleware, dan bahkan rute. Ini adalah pusat konfigurasi dan bootstrapping aplikasi Anda.</p>`
+                },
+                'bootstrap': {
+                    title: '📁 bootstrap',
+                    content: `<p>Folder ini berisi file-file yang diperlukan untuk <strong>mem-bootstrap</strong> (memulai) framework Laravel dan mengkonfigurasi autoloading.</p>`
+                },
+                'bootstrap-app': {
+                    title: '📄 bootstrap/app.php',
+                    content: `<p>File ini menginisialisasi aplikasi Laravel, menyatukan berbagai bagian framework, dan memuat service provider.</p>`
+                },
+                'bootstrap-cache': {
+                    title: '📁 bootstrap/cache',
+                    content: `<p>Digunakan oleh Laravel untuk menyimpan file-file cache yang dihasilkan untuk meningkatkan kinerja, seperti cache rute dan service. Anda biasanya tidak perlu menyentuh folder ini.</p>`
+                },
+                'config': {
+                    title: '📁 config',
+                    content: `<p>Folder ini berisi semua <strong>file konfigurasi</strong> aplikasi Anda. Setiap file mewakili kategori konfigurasi yang berbeda (misalnya, database, mail, service, dll.). Anda dapat mengubah pengaturan aplikasi di sini, seperti koneksi database, driver email, atau kunci API.</p>`
+                },
+                'database': {
+                    title: '📁 database',
+                    content: `<p>Folder ini berisi semua file yang berkaitan dengan <strong>database</strong> aplikasi Anda, termasuk migrasi, seeder, dan factory.</p>`
+                },
+                'database-factories': {
+                    title: '📁 database/factories',
+                    content: `<p>Berisi <strong>model factories</strong> yang digunakan untuk membuat data dummy (palsu) dalam jumlah besar. Sangat berguna saat melakukan seeding database untuk pengembangan atau pengujian.</p>`
+                },
+                'database-migrations': {
+                    title: '📁 database/migrations',
+                    content: `<p>Berisi <strong>migration</strong> database Anda. Migration adalah "kontrol versi" untuk skema database Anda, memungkinkan Anda untuk memodifikasi dan membagikan struktur database aplikasi Anda dengan mudah di antara tim pengembang.</p>`
+                },
+                'database-seeders': {
+                    title: '📁 database/seeders',
+                    content: `<p>Berisi <strong>database seeder</strong> yang digunakan untuk mengisi database Anda dengan data awal atau data dummy. Ini dijalankan setelah migrasi untuk memastikan aplikasi Anda memiliki data untuk digunakan.</p>`
+                },
+                'public': {
+                    title: '📁 public',
+                    content: `<p>Folder ini adalah <strong>root dokumen web</strong> Anda. Semua permintaan HTTP publik akan diarahkan ke folder ini. Ini adalah satu-satunya folder yang harus dapat diakses langsung oleh web server Anda.</p>`
+                },
+                'public-index': {
+                    title: '📄 public/index.php',
+                    content: `<p>Ini adalah file <strong>entry point</strong> utama untuk semua permintaan HTTP. Semua permintaan web melewati file ini, yang kemudian memuat sisa framework Laravel dan memulai aplikasi.</p><p class="mt-2">Folder ini juga berisi aset-aset yang dapat diakses publik seperti CSS yang dikompilasi, JavaScript, dan gambar.</p>`
+                },
+                'resources': {
+                    title: '📁 resources',
+                    content: `<p>Folder ini berisi <strong>aset-aset yang tidak dikompilasi</strong> (uncompiled assets) dan <strong>tampilan</strong> (views) aplikasi Anda.</p>`
+                },
+                'resources-css': {
+                    title: '📁 resources/css',
+                    content: `<p>Berisi file-file CSS mentah Anda (misalnya, file Tailwind CSS atau SCSS). File-file ini akan diproses dan dikompilasi ke dalam folder <code>public/css</code>.</p>`
+                },
+                'resources-js': {
+                    title: '📁 resources/js',
+                    content: `<p>Berisi file-file JavaScript mentah Anda (misalnya, file Vue.js atau React.js). File-file ini akan diproses dan dikompilasi ke dalam folder <code>public/js</code>.</p>`
+                },
+                'resources-views': {
+                    title: '📁 resources/views',
+                    content: `<p>Berisi semua <strong>file template Blade</strong> aplikasi Anda. Blade adalah mesin templating sederhana namun kuat dari Laravel. File-file ini adalah file HTML dengan sintaks Blade yang digunakan untuk menampilkan data kepada pengguna.</p>`
+                },
+                'routes': {
+                    title: '📁 routes',
+                    content: `<p>Folder ini berisi semua <strong>definisi rute</strong> aplikasi Anda. Rute menentukan bagaimana aplikasi Anda merespons permintaan URL yang berbeda.</p>`
+                },
+                'routes-web': {
+                    title: '📄 routes/web.php',
+                    content: `<p>Berisi rute untuk antarmuka web Anda. Rute-rute ini biasanya memiliki state (seperti sesi) dan perlindungan CSRF. Ini adalah tempat Anda akan mendefinisikan rute untuk halaman web biasa.</p>`
+                },
+                'routes-api': {
+                    title: '📄 routes/api.php',
+                    content: `<p>Berisi rute untuk API stateless Anda. Rute-rute ini biasanya tidak memiliki sesi atau perlindungan CSRF dan seringkali diautentikasi menggunakan token. Cocok untuk API yang akan dikonsumsi oleh aplikasi mobile atau frontend JavaScript.</p>`
+                },
+                'routes-console': {
+                    title: '📄 routes/console.php',
+                    content: `<p>Berisi definisi rute berbasis konsol (Artisan commands). Di sini Anda dapat mendefinisikan perintah kustom yang dapat dijalankan dari terminal.</p>`
+                },
+                'routes-channels': {
+                    title: '📄 routes/channels.php',
+                    content: `<p>Berisi definisi rute untuk broadcasting event (misalnya, menggunakan WebSocket). Ini memungkinkan Anda untuk mengirimkan data secara real-time dari server ke klien.</p>`
+                },
+                'storage': {
+                    title: '📁 storage',
+                    content: `<p>Folder ini berisi <strong>file-file yang dihasilkan oleh aplikasi</strong> dan framework, seperti file log, cache, sesi, dan file yang diunggah pengguna.</p>`
+                },
+                'storage-app': {
+                    title: '📁 storage/app',
+                    content: `<p>Digunakan untuk menyimpan file yang diunggah pengguna atau file lain yang dihasilkan aplikasi yang tidak boleh diakses publik. Anda dapat membuat subfolder di sini, termasuk <code>public</code>, yang file-filenya dapat diakses melalui symlink dari folder <code>public</code> utama.</p>`
+                },
+                'storage-framework': {
+                    title: '📁 storage/framework',
+                    content: `<p>Digunakan untuk menyimpan file-file cache, sesi, dan tampilan yang dikompilasi oleh framework. Jangan pernah mengedit file di folder ini secara manual.</p>`
+                },
+                'storage-logs': {
+                    title: '📁 storage/logs',
+                    content: `<p>Berisi file-file log aplikasi Anda, di mana Laravel mencatat kesalahan dan informasi lainnya. Sangat penting untuk debugging.</p>`
+                },
+                'tests': {
+                    title: '📁 tests',
+                    content: `<p>Folder ini berisi <strong>tes otomatis</strong> untuk aplikasi Anda. Menulis tes adalah praktik yang baik untuk memastikan aplikasi Anda berfungsi seperti yang diharapkan dan bebas dari bug.</p>`
+                },
+                'vendor': {
+                    title: '📁 vendor',
+                    content: `<p>Folder ini berisi semua <strong>dependensi Composer</strong> aplikasi Anda. Ketika Anda menjalankan <code>composer install</code> atau <code>composer update</code>, semua pustaka pihak ketiga yang dibutuhkan oleh Laravel dan proyek Anda akan diunduh dan ditempatkan di sini. Anda tidak boleh mengedit file di dalam folder ini secara langsung.</p>`
+                }
+            };
+
+            const contentDisplay = document.getElementById('content-display');
+            const directoryTree = document.getElementById('directory-tree');
+            let currentActiveElement = null;
+            let currentContentText = ''; // To store the text for summarization
+
+            async function summarizeContent(text) {
+                const summaryContainer = document.getElementById('summary-container');
+                const summarizeButton = document.getElementById('summarize-button');
+                const loadingSpinner = document.getElementById('loading-spinner');
+
+                summaryContainer.innerHTML = ''; // Clear previous summary
+                summarizeButton.disabled = true;
+                loadingSpinner.classList.remove('hidden');
+
+                const prompt = `Ringkas teks berikut ini menjadi 2-3 kalimat poin-poin penting dalam bahasa Indonesia: ${text}`;
+                let chatHistory = [];
+                chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+                const payload = { contents: chatHistory };
+                const apiKey = ""; // If you want to use models other than gemini-2.5-flash-preview-05-20 or imagen-3.0-generate-002, provide an API key here. Otherwise, leave this as-is.
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                let retries = 0;
+                const maxRetries = 5;
+                const baseDelay = 1000; // 1 second
+
+                while (retries < maxRetries) {
+                    try {
+                        const response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.status === 429) { // Too Many Requests
+                            const delay = baseDelay * Math.pow(2, retries);
+                            retries++;
+                            await new Promise(resolve => setTimeout(resolve, delay));
+                            continue; // Retry the request
+                        }
+
+                        const result = await response.json();
+                        if (result.candidates && result.candidates.length > 0 &&
+                            result.candidates[0].content && result.candidates[0].content.parts &&
+                            result.candidates[0].content.parts.length > 0) {
+                            const summaryText = result.candidates[0].content.parts[0].text;
+                            summaryContainer.innerHTML = `
+                                <h4 class="text-xl font-semibold text-gray-700 mb-2">Ringkasan ✨</h4>
+                                <p class="text-gray-600">${summaryText}</p>
+                            `;
+                        } else {
+                            summaryContainer.innerHTML = `<p class="text-red-500">Gagal menghasilkan ringkasan. Coba lagi.</p>`;
+                        }
+                        break; // Exit loop on success
+                    } catch (error) {
+                        console.error("Error calling Gemini API:", error);
+                        summaryContainer.innerHTML = `<p class="text-red-500">Terjadi kesalahan saat menghubungi API. Coba lagi.</p>`;
+                        break; // Exit loop on critical error
+                    } finally {
+                        summarizeButton.disabled = false;
+                        loadingSpinner.classList.add('hidden');
+                    }
+                }
+            }
+
+            function updateContent(targetId) {
+                const data = contentData[targetId] || contentData['welcome'];
+                currentContentText = data.content.replace(/<[^>]*>?/gm, ''); // Remove HTML tags for summarization
+
+                contentDisplay.style.opacity = 0;
+
+                setTimeout(() => {
+                    contentDisplay.innerHTML = `
+                        <h3 class="text-2xl font-bold text-gray-800 mb-4">${data.title}</h3>
+                        <div class="prose max-w-none text-gray-600">${data.content}</div>
+                        ${targetId !== 'welcome' ? `
+                            <div class="mt-6 pt-4 border-t border-gray-200">
+                                <button id="summarize-button" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow-md transition duration-300 ease-in-out">
+                                    Ringkas Penjelasan ✨
+                                    <span id="loading-spinner" class="loading-spinner hidden"></span>
+                                </button>
+                                <div id="summary-container" class="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200"></div>
+                            </div>
+                        ` : ''}
+                    `;
+                    contentDisplay.style.opacity = 1;
+
+                    if (targetId !== 'welcome') {
+                        document.getElementById('summarize-button').addEventListener('click', () => summarizeContent(currentContentText));
+                    }
+                }, 150);
+            }
+
+            directoryTree.addEventListener('click', function(e) {
+                const target = e.target.closest('[data-target]');
+                if (target) {
+                    const targetId = target.dataset.target;
+                    
+                    if (currentActiveElement) {
+                        currentActiveElement.classList.remove('active');
+                    }
+                    
+                    target.classList.add('active');
+                    currentActiveElement = target;
+
+                    updateContent(targetId);
+                }
+            });
+
+            updateContent('welcome');
+        });
+    </script>
+
+</body>
+</html>
